@@ -8,31 +8,57 @@ namespace PhotoEditor.Core
     /// <summary>Альбом — все открытые фотографии и номер выбранной. Это и есть "состояние" программы.</summary>
     public class PhotoAlbum
     {
-        /// <summary>Список фотографий.</summary>
-        public List<Picture> Photos { get; set; } = new List<Picture>();
+        private List<Picture> photos = new List<Picture>();   // открытые фотографии
+        private int selectedIndex = -1;                        // номер выбранной фотографии
 
-        /// <summary>Номер выбранной фотографии (-1 — ничего не выбрано).</summary>
-        public int SelectedIndex { get; set; } = -1;
+        /// <summary>Список фотографий. Не может быть null.</summary>
+        public List<Picture> Photos
+        {
+            get { return photos; }
+            set
+            {
+                if (value == null)
+                    throw new ArgumentException("Список фотографий не может быть null.");
+                photos = value;
+            }
+        }
 
-        /// <summary>Выбранная фотография.</summary>
+        /// <summary>Номер выбранной фотографии: от 0 до Photos.Count - 1, или -1, если ничего не выбрано.</summary>
+        public int SelectedIndex
+        {
+            get { return selectedIndex; }
+            set
+            {
+                if (value < -1 || value >= photos.Count)
+                    throw new ArgumentException("Нет фотографии с таким номером.");
+                selectedIndex = value;
+            }
+        }
+
+        /// <summary>Создаёт пустой альбом.</summary>
+        public PhotoAlbum() { }
+
+        /// <summary>Возвращает выбранную фотографию.</summary>
         public Picture GetSelected()
         {
-            if (SelectedIndex < 0 || SelectedIndex >= Photos.Count)
+            if (selectedIndex < 0)
                 throw new InvalidOperationException("Фотография не выбрана.");
-            return Photos[SelectedIndex];
+            return photos[selectedIndex];
         }
 
         /// <summary>Добавляет фотографию и сразу выбирает её.</summary>
+        /// <param name="picture">Добавляемая фотография.</param>
         public void Add(Picture picture)
         {
-            Photos.Add(picture);
-            SelectedIndex = Photos.Count - 1;
+            if (picture == null) throw new ArgumentNullException(nameof(picture));
+            photos.Add(picture);
+            SelectedIndex = photos.Count - 1;
         }
 
-        /// <summary>Выбирает фотографию по номеру.</summary>
+        /// <summary>Выбирает фотографию по номеру (с нуля).</summary>
         public void Select(int index)
         {
-            if (index < 0 || index >= Photos.Count)
+            if (index < 0)
                 throw new ArgumentException("Нет фотографии с таким номером.");
             SelectedIndex = index;
         }
@@ -41,7 +67,10 @@ namespace PhotoEditor.Core
     /// <summary>Сохранение и загрузка альбома.</summary>
     public interface IAlbumStorage
     {
+        /// <summary>Сохраняет альбом в файл.</summary>
         void Save(PhotoAlbum album, string path);
+
+        /// <summary>Загружает альбом из файла.</summary>
         PhotoAlbum Load(string path);
     }
 
@@ -50,6 +79,7 @@ namespace PhotoEditor.Core
     {
         public void Save(PhotoAlbum album, string path)
         {
+            if (album == null) throw new ArgumentNullException(nameof(album));
             string json = JsonSerializer.Serialize(album);
             File.WriteAllText(path, json);
         }

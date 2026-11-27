@@ -11,26 +11,68 @@ namespace PhotoEditor.Core
     /// </summary>
     public class Picture
     {
-        /// <summary>Имя фотографии.</summary>
-        public string Name { get; set; }
+        private string name = "Без имени";   // имя фотографии
+        private int width = 1;               // ширина в пикселях
+        private int height = 1;              // высота в пикселях
+        private int[] pixels = new int[1];   // пиксели (цвета в формате ARGB)
 
-        /// <summary>Ширина в пикселях.</summary>
-        public int Width { get; set; }
+        /// <summary>Имя фотографии. Не может быть пустым.</summary>
+        public string Name
+        {
+            get { return name; }
+            set
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                    throw new ArgumentException("Имя фотографии не может быть пустым.");
+                name = value;
+            }
+        }
 
-        /// <summary>Высота в пикселях.</summary>
-        public int Height { get; set; }
+        /// <summary>Ширина в пикселях. Должна быть больше нуля.</summary>
+        public int Width
+        {
+            get { return width; }
+            set
+            {
+                if (value <= 0)
+                    throw new ArgumentException("Ширина должна быть больше нуля.");
+                width = value;
+            }
+        }
 
-        /// <summary>Пиксели (цвета в формате ARGB).</summary>
-        public int[] Pixels { get; set; }
+        /// <summary>Высота в пикселях. Должна быть больше нуля.</summary>
+        public int Height
+        {
+            get { return height; }
+            set
+            {
+                if (value <= 0)
+                    throw new ArgumentException("Высота должна быть больше нуля.");
+                height = value;
+            }
+        }
 
-        /// <summary>Пустой конструктор — нужен для загрузки из JSON.</summary>
+        /// <summary>Пиксели (цвета в формате ARGB). Массив не может быть пустым.</summary>
+        public int[] Pixels
+        {
+            get { return pixels; }
+            set
+            {
+                if (value == null || value.Length == 0)
+                    throw new ArgumentException("Массив пикселей не может быть пустым.");
+                pixels = value;
+            }
+        }
+
+        /// <summary>Конструктор без параметров — нужен для загрузки из JSON.</summary>
         public Picture() { }
 
         /// <summary>Создаёт белую картинку заданного размера.</summary>
+        /// <param name="name">Имя фотографии.</param>
+        /// <param name="width">Ширина (больше нуля).</param>
+        /// <param name="height">Высота (больше нуля).</param>
         public Picture(string name, int width, int height)
         {
-            if (width <= 0 || height <= 0)
-                throw new ArgumentException("Ширина и высота должны быть больше нуля.");
             Name = name;
             Width = width;
             Height = height;
@@ -59,20 +101,24 @@ namespace PhotoEditor.Core
                 throw new ArgumentException($"Точка ({x}, {y}) за пределами картинки {Width}x{Height}.");
         }
 
-        /// <summary>Обрезает картинку: оставляет прямоугольник (x, y, width, height).</summary>
-        public void Crop(int x, int y, int width, int height)
+        /// <summary>Обрезает картинку: оставляет прямоугольник с левым верхним углом (x, y).</summary>
+        /// <param name="x">Левая граница области.</param>
+        /// <param name="y">Верхняя граница области.</param>
+        /// <param name="cropWidth">Ширина области.</param>
+        /// <param name="cropHeight">Высота области.</param>
+        public void Crop(int x, int y, int cropWidth, int cropHeight)
         {
-            if (width <= 0 || height <= 0 || x < 0 || y < 0 || x + width > Width || y + height > Height)
+            if (cropWidth <= 0 || cropHeight <= 0 || x < 0 || y < 0 || x + cropWidth > Width || y + cropHeight > Height)
                 throw new ArgumentException("Область обрезки выходит за пределы картинки.");
 
-            int[] result = new int[width * height];
-            for (int row = 0; row < height; row++)
-                for (int col = 0; col < width; col++)
-                    result[row * width + col] = Pixels[(y + row) * Width + (x + col)];
+            int[] result = new int[cropWidth * cropHeight];
+            for (int row = 0; row < cropHeight; row++)
+                for (int col = 0; col < cropWidth; col++)
+                    result[row * cropWidth + col] = Pixels[(y + row) * Width + (x + col)];
 
             Pixels = result;
-            Width = width;
-            Height = height;
+            Width = cropWidth;
+            Height = cropHeight;
         }
 
         /// <summary>Поворачивает картинку на 90° по часовой стрелке.</summary>
@@ -96,6 +142,7 @@ namespace PhotoEditor.Core
         /// <summary>Применяет фильтр ко всем пикселям.</summary>
         public void ApplyFilter(IFilter filter)
         {
+            if (filter == null) throw new ArgumentNullException(nameof(filter));
             for (int i = 0; i < Pixels.Length; i++)
                 Pixels[i] = filter.Apply(Color.FromArgb(Pixels[i])).ToArgb();
         }
@@ -104,6 +151,7 @@ namespace PhotoEditor.Core
         public void AddText(string text, int x, int y, Color color, int fontSize)
         {
             if (string.IsNullOrWhiteSpace(text)) throw new ArgumentException("Текст не может быть пустым.");
+            if (fontSize <= 0) throw new ArgumentException("Размер шрифта должен быть больше нуля.");
             using (Bitmap bitmap = ToBitmap())
             {
                 using (Graphics g = Graphics.FromImage(bitmap))
@@ -121,6 +169,7 @@ namespace PhotoEditor.Core
         /// </summary>
         public static Picture MakeCollage(Picture first, Picture second)
         {
+            if (first == null || second == null) throw new ArgumentNullException("Для коллажа нужны две фотографии.");
             Picture result = new Picture("Коллаж", first.Width + second.Width, Math.Max(first.Height, second.Height));
             result.Paste(first, 0, 0);
             result.Paste(second, first.Width, 0);
@@ -130,6 +179,7 @@ namespace PhotoEditor.Core
         /// <summary>Вставляет другую картинку в точку (left, top).</summary>
         public void Paste(Picture other, int left, int top)
         {
+            if (other == null) throw new ArgumentNullException(nameof(other));
             for (int y = 0; y < other.Height; y++)
                 for (int x = 0; x < other.Width; x++)
                     if (left + x < Width && top + y < Height)

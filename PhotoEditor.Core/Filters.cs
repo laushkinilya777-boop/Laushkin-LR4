@@ -9,25 +9,39 @@ namespace PhotoEditor.Core
         /// <summary>Название фильтра.</summary>
         string Name { get; }
 
-        /// <summary>Обрабатывает цвет одного пикселя.</summary>
+        /// <summary>Обрабатывает цвет одного пикселя и возвращает новый цвет.</summary>
         Color Apply(Color color);
     }
 
-    /// <summary>Осветление (amount &gt; 0) или затемнение (amount &lt; 0).</summary>
+    /// <summary>Осветление (Amount &gt; 0) или затемнение (Amount &lt; 0).</summary>
     public class BrightnessFilter : IFilter
     {
-        private readonly int amount;
+        private int amount;   // на сколько изменить яркость каждого канала
 
-        public BrightnessFilter(int amount)
+        /// <summary>Изменение яркости, от -255 до 255.</summary>
+        public int Amount
         {
-            this.amount = amount;
+            get { return amount; }
+            set
+            {
+                if (value < -255 || value > 255)
+                    throw new ArgumentException("Изменение яркости должно быть от -255 до 255.");
+                amount = value;
+            }
         }
 
-        public string Name => "Яркость " + amount;
+        /// <summary>Создаёт фильтр яркости.</summary>
+        /// <param name="amount">Изменение яркости, от -255 до 255.</param>
+        public BrightnessFilter(int amount)
+        {
+            Amount = amount;
+        }
+
+        public string Name => "Яркость " + Amount;
 
         public Color Apply(Color c)
         {
-            return Color.FromArgb(c.A, Limit(c.R + amount), Limit(c.G + amount), Limit(c.B + amount));
+            return Color.FromArgb(c.A, Limit(c.R + Amount), Limit(c.G + Amount), Limit(c.B + Amount));
         }
 
         /// <summary>Ограничивает значение диапазоном 0..255.</summary>
